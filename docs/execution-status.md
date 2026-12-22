@@ -60,13 +60,18 @@ Persistent coordination doc per §16 of the campaign prompt. A session resumed c
 | B-05 | WSL host has no CUDA | MEDIUM | Training on CPU is acceptable for pilot; batch size + epochs adjusted. |
 | B-06 | Verdin BSP vs. Dahlia DT mismatch | LOW (non-blocking for compute) | Documented; defer re-flash until benchmark done. |
 
-## Next actions (execute automatically)
+## Next actions (resume from here)
 
-1. Install PyCUDA on Jetson (`ssh nano sudo apt-get install -y python3-pycuda`).
-2. Run `./lab test` (host-only loopback smoke).
-3. Run `./lab local` briefly to validate server + two sim workers.
-4. Probe Torizon user groups for `/dev/neutron0` access.
-5. Begin M9 skeleton (docs structure) in parallel with M1 work.
+1. **Check PyCUDA build completion on Jetson:**
+   ```
+   ssh nano 'python3 -c "import pycuda; import pycuda.autoinit; import pycuda.driver as d; print(\"pycuda\", pycuda.VERSION_TEXT, \"| driver\", d.get_driver_version(), \"| device\", d.Device(0).name())"'
+   ```
+   If ImportError: `pycuda==2022.1` does not support Py3.6 → retry with `pip3 install --user pycuda==2021.1` (or 2020.1).
+2. Run `./lab local` for ~30 s to validate the host UI + sim workers end-to-end over the real ports (8080 UI, 18080 bridge).
+3. Probe Jetson sessão gráfica state: `DISPLAY`, `XAUTHORITY`, and whether `chromium-browser` can open `http://127.0.0.1:18081/jetson` in kiosk — needed for `./lab display sim`. Ask operator to confirm HDMI is live.
+4. Collect sanitized evidence into `arch/unpacked/edge-lab/logs/` → copy sanitized excerpts into `antness-validation/evidence/` (both already gitignored).
+5. Move to M2: `./lab deploy sim` + `./lab up sim` with both DUTs.
+6. Begin M9 skeleton (docs structure) in parallel.
 
 ## Journal (append-only)
 
