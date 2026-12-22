@@ -53,7 +53,7 @@ Persistent coordination doc per §16 of the campaign prompt. A session resumed c
 
 | ID | Blocker | Severity | Action |
 |----|---------|----------|--------|
-| B-01 | PyCUDA missing on Jetson | HIGH | Install `python3-pycuda` via apt on Jetson. |
+| B-01 | PyCUDA missing on Jetson | **CLEARED 2026-12-22T20:30Z** | `pycuda==2022.1` built from source for Py3.6 against CUDA 10.2. Verified import + `Device(0) = NVIDIA Tegra X1`. |
 | B-02 | Docker daemon down on Jetson | MEDIUM | Lab doesn't need Docker on Nano (only on Verdin); leave stopped unless needed for M9. |
 | B-03 | `neutron-converter` path unknown | HIGH | Not in repo; Toradex-distributed. Will need to be fetched before M4/M5. |
 | B-04 | PKLot dataset not downloaded | MEDIUM | ~2 GB; will cache locally under `datasets/pklot/` (gitignored). |
@@ -80,3 +80,4 @@ Persistent coordination doc per §16 of the campaign prompt. A session resumed c
 - `2026-12-22T20:15Z` — Installed `python3-pip`, `python3-dev`, `libboost-python-dev` via apt on Jetson over sudo. Host `./lab test` → `agro OK / pcb OK / parking OK`.
 - `2026-12-22T20:16Z` — PyCUDA 2022.1 pip install started on Jetson (background, CUDA_ROOT=/usr/local/cuda-10.2).
 - `2026-12-22T20:16Z` — Confirmed `/dev/neutron0` group access: Verdin `torizon` is in `video` AND `docker`; no sudo needed for `docker compose` or NPU access.
+- `2026-12-22T20:30Z` — PyCUDA 2022.1 pip build finished (exit 0). Verified `import pycuda.autoinit`, `Device(0) = NVIDIA Tegra X1`, driver 10020. B-01 cleared.
