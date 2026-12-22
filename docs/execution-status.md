@@ -1,0 +1,77 @@
+# Execution status — Autonomous Edge-AI Migration campaign
+
+Persistent coordination doc per §16 of the campaign prompt. A session resumed cold reads this first and continues from the last `IN_PROGRESS` entry without restarting completed work.
+
+**Branch:** `feat/edge-ai-migration-integration`
+**Last commit at campaign start:** `0c6a2f7` (main)
+**Lab location:** `arch/unpacked/edge-lab/` (still in gitignored arch/, migration to repo root pending M9)
+**Operator aliases:** `ssh verdin` / `ssh nano`; edge-lab: `lab-verdin`, `lab-nano` via `-F config/ssh`.
+
+## Milestone tracker
+
+| M | Title | State | Notes |
+|---|-------|-------|-------|
+| M0 | Auditoria e inventário | **VERIFIED** | `./lab inventory` run 2026-12-22. Evidence: `arch/unpacked/edge-lab/logs/nano.txt`, `logs/verdin.txt`. See *Inventory findings* below. |
+| M1 | Estabilização da infraestrutura | **IN_PROGRESS** | `./lab test` green (agro/pcb/parking sim OK, 2026-12-22T20:15Z). PyCUDA install running on Jetson. `./lab local` deferred — same code path as `./lab test` plus UI; validate when PyCUDA done. |
+| M2 | Integração física em modo simulado | TODO | Depends on M1. |
+| M3 | Engenharia de dados e treinamento | TODO | PKLot download required; licence CC BY 4.0 (Almeida et al. 2015). |
+| M4 | Conversão de modelos | TODO | `neutron-converter` availability pending — Toradex-supplied, not in repo. |
+| M5 | Deploy real | TODO | |
+| M6 | Benchmark científico | TODO | |
+| M7 | Dashboard refinement | TODO | |
+| M8 | Robustez / soak tests | TODO | |
+| M9 | Repo reorg + docs/* | TODO | Move edge-lab/ from arch/unpacked/ to repo root. |
+| M10 | Revisão final | TODO | |
+
+## Inventory findings (M0)
+
+### Host (WSL2 Arch on Windows)
+- Primary dev station; **no on-board NVIDIA GPU on the WSL side**. Training/conversion will have to run on host CPU unless CUDA-on-WSL is configured (deferred — Smart Parking + MobileNetV2 is small enough to train on CPU within the pilot budget).
+- Python 3.14 (uv tool), Docker-in-WSL status: not verified yet.
+- `antness` SDK 0.2.0a1 installed; `kas` installed; `bitbake` absent (OK).
+
+### Jetson Nano (`ssh nano` / `lab-nano`)
+- Hardware: P3450 dev kit, t210ref, kernel 4.9.337-tegra aarch64, Ubuntu 18.04.6, Python 3.6.9.
+- LAN IPv4 bound on `eth0` (private, redacted). Docker daemon **down** (`docker0 DOWN`).
+- Storage: `/dev/mmcblk0p1` 30 G, 12 G used, 16 G free.
+- TensorRT 8.2.1 full stack: `libnvinfer{,8,-{bin,dev,plugin*,samples}}`, `python3-libnvinfer`, CUDA cudart 10.2.300-1, `/usr/src/tensorrt/bin/trtexec`.
+- Chromium present.
+- **PyCUDA MISSING** — blocks `./lab run.py cpu` / Jetson TensorRT inference per edge-lab contract.
+- `dpkg -l nvidia-jetpack` returns nothing — metapackage missing but underlying components are present.
+
+### Verdin iMX95 WB on Dahlia (`ssh verdin` / `lab-verdin`)
+- Hardware: Toradex Verdin iMX95 WB. DT `model` reports *"Verdin Development Board"* — carrier is physically **Dahlia** per operator confirmation (BSP mismatch; see memory `dut-hardware.md`).
+- OS: Torizon OS 7.8.0+build.78 (scarthgap), kernel 6.6.157-7.8.0 aarch64, variant Docker.
+- LAN IPv4 bound on `ethernet0` (private, redacted).
+- Storage: `/dev/disk/by-label/otaroot` 30 G, 1 G used, 27 G free.
+- Docker 25.0.9 + Docker Compose v2.26.0.
+- `/dev/neutron0` present: `crw-rw---- 1 root video`.
+- `tdx-info` requires sudo for full output (BSP/fdt details still pending).
+- Compose file `remote/compose.yaml` must map `/dev/neutron0` **without** `--privileged`; access via group `video` membership for the container user to be confirmed.
+
+## Blocker ledger
+
+| ID | Blocker | Severity | Action |
+|----|---------|----------|--------|
+| B-01 | PyCUDA missing on Jetson | HIGH | Install `python3-pycuda` via apt on Jetson. |
+| B-02 | Docker daemon down on Jetson | MEDIUM | Lab doesn't need Docker on Nano (only on Verdin); leave stopped unless needed for M9. |
+| B-03 | `neutron-converter` path unknown | HIGH | Not in repo; Toradex-distributed. Will need to be fetched before M4/M5. |
+| B-04 | PKLot dataset not downloaded | MEDIUM | ~2 GB; will cache locally under `datasets/pklot/` (gitignored). |
+| B-05 | WSL host has no CUDA | MEDIUM | Training on CPU is acceptable for pilot; batch size + epochs adjusted. |
+| B-06 | Verdin BSP vs. Dahlia DT mismatch | LOW (non-blocking for compute) | Documented; defer re-flash until benchmark done. |
+
+## Next actions (execute automatically)
+
+1. Install PyCUDA on Jetson (`ssh nano sudo apt-get install -y python3-pycuda`).
+2. Run `./lab test` (host-only loopback smoke).
+3. Run `./lab local` briefly to validate server + two sim workers.
+4. Probe Torizon user groups for `/dev/neutron0` access.
+5. Begin M9 skeleton (docs structure) in parallel with M1 work.
+
+## Journal (append-only)
+
+- `2026-12-22T20:00Z` — Campaign started. Branch `feat/edge-ai-migration-integration` created off `0c6a2f7`.
+- `2026-12-22T20:10Z` — M0 inventory captured. PyCUDA gap on Jetson identified as top blocker for M5.
+- `2026-12-22T20:15Z` — Installed `python3-pip`, `python3-dev`, `libboost-python-dev` via apt on Jetson over sudo. Host `./lab test` → `agro OK / pcb OK / parking OK`.
+- `2026-12-22T20:16Z` — PyCUDA 2022.1 pip install started on Jetson (background, CUDA_ROOT=/usr/local/cuda-10.2).
+- `2026-12-22T20:16Z` — Confirmed `/dev/neutron0` group access: Verdin `torizon` is in `video` AND `docker`; no sudo needed for `docker compose` or NPU access.
