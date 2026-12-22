@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "project": {
+    "name": "jetson-to-imx95-benchmark"
+  },
+  "tracks": {
+    "linux": {}
+  },
+  "evidence": {
+    "directory": ".antness/results"
+  }
+}
