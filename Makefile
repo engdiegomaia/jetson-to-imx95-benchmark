@@ -1,4 +1,4 @@
-.PHONY: help test lint dataset manifest train smoke-train onnxrt tflite tensorrt neutron bench-cpu clean fixture-bundle verify-bundle
+.PHONY: help test lint dataset manifest train smoke-train onnxrt tflite tensorrt neutron bench-cpu clean fixture-bundle verify-bundle smoke-verdin-cpu smoke-jetson integration-sim
 
 PY ?= python3
 BUNDLE ?= models/parking/bundle
@@ -58,6 +58,18 @@ fixture-bundle:
 
 verify-bundle:
 	$(PY) tools/verify_bundle.py --bundle $(BUNDLE)
+
+# Hardware smoke tests — expect the target machine to already have the
+# bundle copied to the given path.
+smoke-verdin-cpu:
+	$(PY) deployment/imx95/smoke.py --tflite $(BUNDLE)/net.tflite --warmup 20 --measured 200
+
+smoke-jetson:
+	$(PY) deployment/jetson/smoke.py --plan $(BUNDLE)/net.plan --warmup 20 --measured 200
+
+# M2.5 scene-sweep integration (assumes `./lab up sim` is already running)
+integration-sim:
+	$(PY) tests/integration/scene_sweep.py --scenes 20 --deadline 180
 
 clean:
 	rm -rf .pytest_cache __pycache__ */__pycache__ */*/__pycache__

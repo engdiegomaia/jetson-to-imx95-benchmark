@@ -1,0 +1,96 @@
+{
+  "model_id": "parking-mnv2-TEST_ONLY-v1",
+  "test_only": true,
+  "fixture_seed": 20261222,
+  "source_sha256": "b466f210fb0801febb05922be31be89c0bfe8c73cb776d08750924afd944be8a",
+  "input": {
+    "shape": [
+      96,
+      96,
+      3
+    ],
+    "dtype": "float32",
+    "layout": "NHWC",
+    "color": "RGB",
+    "normalization": "model-embedded Rescaling; harness passes [-1, 1] float32"
+  },
+  "output": {
+    "shape": [
+      1
+    ],
+    "dtype": "float32",
+    "activation": "sigmoid",
+    "threshold": 0.5
+  },
+  "classes": [
+    "empty",
+    "occupied"
+  ],
+  "preprocessing_version": "mnv2-preproc-v1",
+  "runtime_requirements": {
+    "tflite": {
+      "min_version": "2.14.0",
+      "ops": "TFLITE_BUILTINS_INT8"
+    },
+    "onnx": {
+      "opset": 13
+    },
+    "tensorrt": {
+      "min_version": "8.2.1"
+    }
+  },
+  "artifacts": {
+    "keras": {
+      "path": "net.keras",
+      "sha256": "b466f210fb0801febb05922be31be89c0bfe8c73cb776d08750924afd944be8a"
+    },
+    "onnx": {
+      "path": "net.onnx",
+      "sha256": "6d2b37f06a254ca12746da1f4654ae56acf1173608d8f3663d3bb9282534b087"
+    },
+    "tflite": {
+      "path": "net.tflite",
+      "sha256": "64531688976568b4c4a2319541d4473a5d1d6c8e0691afe308e5613d5001b678"
+    }
+  },
+  "history": {
+    "accuracy": [
+      0.71875
+    ],
+    "loss": [
+      0.5360237956047058
+    ],
+    "val_accuracy": [
+      0.5
+    ],
+    "val_loss": [
+      0.6931523084640503
+    ]
+  },
+  "warning": "SYNTHETIC FIXTURE \u2014 DO NOT USE FOR ACCURACY CLAIMS",
+  "conversions": {
+    "onnxrt": {
+      "path": "golden.onnxrt.json",
+      "sha256": "654bd9bb26c2a5751e246a7511cada044c4df3218270f6ce72595c30e9bbb46d",
+      "tool": "onnxruntime",
+      "tool_version": "1.32.0",
+      "provider": "CPUExecutionProvider",
+      "corpus_entries": 16
+    },
+    "tflite": {
+      "path": "golden.tflite.json",
+      "sha256": "e7fb075aef0ccd412ee5e90338a1c91d83fea9b0440a3633785a4fb322736d4c",
+      "tool": "tensorflow.lite",
+      "tool_version": "2.19.0",
+      "input_quant": [
+        0.007843120023608208,
+        0
+      ],
+      "output_quant": [
+        0.00390625,
+        -128
+      ],
+      "corpus_entries": 16
+    }
+  }
+}
