@@ -2,7 +2,7 @@
   "model_id": "parking-mnv2-TEST_ONLY-v1",
   "test_only": true,
   "fixture_seed": 20261222,
-  "source_sha256": "b466f210fb0801febb05922be31be89c0bfe8c73cb776d08750924afd944be8a",
+  "source_sha256": "0e0505709b96669d84554ce75f937dfb1929fa667fa2083abf32437b7b7e6a87",
   "input": {
     "shape": [
       96,
@@ -42,11 +42,11 @@
   "artifacts": {
     "keras": {
       "path": "net.keras",
-      "sha256": "b466f210fb0801febb05922be31be89c0bfe8c73cb776d08750924afd944be8a"
+      "sha256": "0e0505709b96669d84554ce75f937dfb1929fa667fa2083abf32437b7b7e6a87"
     },
     "onnx": {
       "path": "net.onnx",
-      "sha256": "6d2b37f06a254ca12746da1f4654ae56acf1173608d8f3663d3bb9282534b087"
+      "sha256": "d596fe0c6b0326700a94ade59bdd1612f31998f019170ce7952be07b4c89b3a5"
     },
     "tflite": {
       "path": "net.tflite",

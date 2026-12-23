@@ -1,4 +1,4 @@
-.PHONY: help test lint dataset manifest train smoke-train onnxrt tflite tensorrt neutron bench-cpu clean fixture-bundle verify-bundle smoke-verdin-cpu smoke-jetson integration-sim report chaos-list
+.PHONY: help test lint dataset manifest train smoke-train onnxrt tflite tensorrt neutron bench-cpu clean fixture-bundle verify-bundle smoke-verdin-cpu smoke-jetson integration-sim report chaos-list e2e-host
 
 PY ?= python3
 BUNDLE ?= models/parking/bundle
@@ -76,6 +76,20 @@ report:
 
 chaos-list:
 	$(PY) tests/reliability/chaos.py list
+
+# One-shot host-side end-to-end: fixture bundle → conversion validators
+# → host-cpu benchmark → report aggregation. Proves the whole M3/M4/M6
+# chain in a reproducible way on any machine with the .venv set up,
+# without needing PKLot, the NXP SDK, or either DUT. Takes ~2 min on
+# a modern CPU.
+e2e-host: fixture-bundle verify-bundle onnxrt tflite bench-cpu report
+	@echo
+	@echo "=== End-to-end host chain complete ==="
+	@echo "    contract: $(BUNDLE)/model_contract.json"
+	@echo "    goldens:  $(BUNDLE)/golden.*.json"
+	@echo "    bench:    benchmarks/results/"
+	@echo "    report:   benchmarks/report/latest.md"
+	@echo "    dashboard assets: dashboard/assets/bench.js"
 
 clean:
 	rm -rf .pytest_cache __pycache__ */__pycache__ */*/__pycache__

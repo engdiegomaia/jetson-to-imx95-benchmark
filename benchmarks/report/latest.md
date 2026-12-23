@@ -3,6 +3,7 @@
 | DUT | Backend | Precision | p50 ms | p95 ms | p99 ms | ips | n | notes |
 |---|---|---|---:|---:|---:|---:|---:|---|
 | host-cpu | tflite-cpu | int8 | 0.53 | 0.73 | 0.88 | 1811 | 500 | fixture bundle TEST_ONLY |
+| host-cpu | tflite-cpu | int8 | 0.53 | 0.75 | 0.95 | 1735 | 1000 |  |
 
 ## Measurement contract
 
