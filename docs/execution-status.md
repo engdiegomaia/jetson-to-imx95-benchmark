@@ -13,13 +13,13 @@ Persistent coordination doc per §16 of the campaign prompt. A session resumed c
 |---|-------|-------|-------|
 | M0 | Auditoria e inventário | **VERIFIED** | `./lab inventory` run 2026-12-22. Evidence: `arch/unpacked/edge-lab/logs/nano.txt`, `logs/verdin.txt`. See *Inventory findings* below. |
 | M1 | Estabilização da infraestrutura | **VERIFIED** | `./lab test` green (agro/pcb/parking sim OK, 2026-12-22T20:15Z). PyCUDA installed + verified on Jetson (B-01 cleared). `./lab local` brought the host coordinator up on real ports (`server.py` bound 8080 + 18080, internal `/state` 4 s health poll passed, both sim workers spawned and `verify()` loop ran clean ≥25 s) — banner printed to `tasks/b3s0e4e51.output`. Live browser UI probe is operator-verified (sandbox blocked localhost curl); infra plumbing is agent-verified. |
-| M2 | Integração física em modo simulado | TODO | Depends on M1. |
-| M3 | Engenharia de dados e treinamento | TODO | PKLot download required; licence CC BY 4.0 (Almeida et al. 2015). |
-| M4 | Conversão de modelos | TODO | `neutron-converter` availability pending — Toradex-supplied, not in repo. |
-| M5 | Deploy real | TODO | |
-| M6 | Benchmark científico | TODO | |
+| M2 | Integração física em modo simulado | **IN_PROGRESS** | M2.1 SSH + M2.2 deploy + M2.3 reverse tunnels + M2.4 dual-worker **VERIFIED** on real DUTs (both reachable, docker compose `simulation` service pulled on Verdin, 25 s clean run on 8080/18081/18082). M2.5 scene sync, M2.6 dashboard render, M2.7 HDMI eyeball, M2.8 chaos, M2.9 soak still pending. |
+| M3 | Engenharia de dados e treinamento | **IMPLEMENTED** | `training/pklot.py` manifest builder (scene-by-date split, SHA-256 leakage guard, class-balance warning). `training/train_export.py` MobileNetV2 transfer-learning → Keras + ONNX + TFLite INT8 + model_contract.json. 3 unit tests green on fixture. Awaiting PKLot download + representative training run. |
+| M4 | Conversão de modelos | **IN_PROGRESS** | `conversion/convert.py` dispatcher implemented: `onnxrt` + `tflite` host-local, `tensorrt` via `trtexec` on Jetson over SSH, `neutron` via NXP eIQ SDK shell-out. Acquisition path for Neutron converter identified (see B-03). M4.1–M4.8 ready to run after M3 bundle lands; M4.9–M4.11 still gated on operator SDK download. |
+| M5 | Deploy real | TODO | Downstream of M3 bundle + M4 conversion. |
+| M6 | Benchmark científico | **IMPLEMENTED** | `benchmarks/harness.py`: `InferenceEngine` protocol, 1 Hz `SysSampler`, `summarize()` with P50/P90/P95/P99/mean/stdev, canonical JSON result schema, warmup/measured separation. 5 unit tests green. Awaiting real model bundle to produce actual numbers. |
 | M7 | Dashboard refinement | TODO | |
-| M8 | Robustez / soak tests | TODO | |
+| M8 | Robustez / soak tests | TODO | Progressive bands planned per brief §11. |
 | M9 | Repo reorg + docs/* | **IN_PROGRESS** | Skeleton landed: `src/`, `training/`, `conversion/`, `benchmarks/`, `dashboard/`, `deployment/{jetson,imx95}/`, `tests/`, `datasets/` each with target-intent README. `docs/*` set: architecture, migration-guide, jetson-setup, imx95-setup, dataset, model-conversion, benchmark-plan, validation-labels, operational-runbook. Live lab still sources from `arch/unpacked/edge-lab/`; cut-over deferred to post-M6. |
 | M10 | Revisão final | TODO | |
 
@@ -55,23 +55,31 @@ Persistent coordination doc per §16 of the campaign prompt. A session resumed c
 |----|---------|----------|--------|
 | B-01 | PyCUDA missing on Jetson | **CLEARED 2026-12-22T20:30Z** | `pycuda==2022.1` built from source for Py3.6 against CUDA 10.2. Verified import + `Device(0) = NVIDIA Tegra X1`. |
 | B-02 | Docker daemon down on Jetson | MEDIUM | Lab doesn't need Docker on Nano (only on Verdin); leave stopped unless needed for M9. |
-| B-03 | `neutron-converter` path unknown | HIGH | Not in repo; Toradex-distributed. Will need to be fetched before M4/M5. |
-| B-04 | PKLot dataset not downloaded | MEDIUM | ~2 GB; will cache locally under `datasets/pklot/` (gitignored). |
-| B-05 | WSL host has no CUDA | MEDIUM | Training on CPU is acceptable for pilot; batch size + epochs adjusted. |
-| B-06 | Verdin BSP vs. Dahlia DT mismatch | LOW (non-blocking for compute) | Documented; defer re-flash until benchmark done. |
+| B-03 | `neutron-converter` acquisition path | MEDIUM (was HIGH) | **Investigated 2026-12-22:** Toradex docs direct to NXP eIQ Neutron SDK (login-gated). Binary is `./bin/neutron-converter --target imx95`. Example version `3.0.1`. Container runtime already codified in `arch/unpacked/edge-lab/Dockerfile.neutron` (apt packages `tensorflow-lite-neutron-delegate` + `neutron`, delegate at `/usr/lib/aarch64-linux-gnu/libneutron_delegate.so`). Operator action: drop SDK under `tools/eiq-neutron-sdk/` (gitignored). `conversion/convert.py neutron` shells out from there. |
+| B-04 | PKLot dataset not downloaded | MEDIUM | ~2 GB; `training/pklot.py fetch` wraps the official UFPR URL + extract. Cache under `datasets/pklot/` (gitignored). |
+| B-05 | ~~WSL host has no CUDA~~ **CLEARED 2026-12-22** | CLEARED | Host has NVIDIA GTX 1060 6GB visible via WSL2 GPU passthrough (Driver 576.88 / CUDA 12.9). Training can use GPU; no CPU-only workaround needed. |
+| B-06 | Verdin BSP vs. Dahlia DT mismatch | LOW → **MEDIUM** | Original DT mismatch is LOW. **Elevated 2026-12-22:** Toradex docs state i.MX95 NPU support on Torizon requires **walnascar** Yocto release. Verdin is on **scarthgap 7.8.0+build.78**. `/dev/neutron0` exists on device, but delegate load + end-to-end NPU execution on scarthgap is unverified. Must experimentally confirm under the delegate container before trusting M5 real deploy. |
+| B-07 | Verdin LAN IP leaks in `./lab inventory` output | LOW | Private IPv4 shows in raw `logs/verdin.txt`. Logs live under `arch/` (gitignored). Do not paste raw inventory into commit bodies or docs — sanitize before inclusion. |
 
 ## Next actions (resume from here)
 
 1. **M0, M1 — VERIFIED.** PyCUDA on Jetson, host coordinator plumbing, SSH to both DUTs, `./lab test` all green.
-2. **Operator UI eyeball (optional but recommended before M2):** from `arch/unpacked/edge-lab/`, run `./lab local`, open `http://127.0.0.1:8080/` and `http://127.0.0.1:8080/jetson` in a browser, confirm both panels animate, Ctrl-C. Append the outcome to the journal.
-3. **M2 — physical sim deploy.** `./lab deploy sim` → `./lab up sim` → `./lab display sim`. Needs HDMI live on Jetson (chromium kiosk `http://127.0.0.1:18081/jetson`) and both DUTs powered + SSH-reachable. Then: 20-scene sweep on Smart Parking → chaos tests (worker down, tunnel interrupt, Verdin reboot) → 30-min soak → `./lab report` → sanity-check `pilot.jsonl` schema.
-4. **M3 — data & training.** PKLot download (~2 GB, CC BY 4.0) under `datasets/pklot/` (gitignored). Manifest generation. MobileNetV2 transfer-learning (binary classification, CPU on WSL per B-05).
-5. **M4 — model conversion.** ONNX → TensorRT on Jetson via `trtexec`. TFLite INT8 → Neutron converter (B-03: **need converter path from operator / Toradex docs before starting**).
-6. **M9 skeleton** can begin in parallel (docs/* layout + migration-guide.md), since the repo reorg is independent of bench work.
-3. Probe Jetson sessão gráfica state: `DISPLAY`, `XAUTHORITY`, and whether `chromium-browser` can open `http://127.0.0.1:18081/jetson` in kiosk — needed for `./lab display sim`. Ask operator to confirm HDMI is live.
-4. Collect sanitized evidence into `arch/unpacked/edge-lab/logs/` → copy sanitized excerpts into `antness-validation/evidence/` (both already gitignored).
-5. Move to M2: `./lab deploy sim` + `./lab up sim` with both DUTs.
-6. Begin M9 skeleton (docs structure) in parallel.
+2. **M2.1–M2.4 — VERIFIED on real hardware.** SSH + deploy + reverse tunnels + dual-worker exec green with both DUTs live.
+3. **M3, M6 — IMPLEMENTED.** `training/pklot.py`, `training/train_export.py`, `conversion/convert.py`, `benchmarks/harness.py`; 8 unit tests green.
+4. **M9 — SKELETON LANDED.** Directory layout + docs/* set committed; cut-over deferred post-M6 per original plan.
+5. **Agent-executable next (no operator needed):**
+   - `python3 training/pklot.py fetch && python3 training/pklot.py manifest` (dataset acquisition + splits).
+   - `python3 training/train_export.py --smoke` to validate end-to-end pipeline on GPU (B-05 cleared — host has GTX 1060 6 GB via WSL).
+   - Full `train_export` once smoke passes, producing the reference bundle.
+   - `python3 conversion/convert.py onnxrt` + `python3 conversion/convert.py tflite` to emit golden corpora + record versions into the contract.
+   - `python3 conversion/convert.py tensorrt --host lab-nano` to build the Jetson engine.
+   - Host CPU TFLite baseline run via `benchmarks/harness.py --dut host-cpu --backend tflite-cpu`.
+   - M2.5 scene-sweep, M2.8 chaos drill (`iptables -I OUTPUT` on host-side to drop a DUT tunnel for 30 s).
+6. **Operator action required:**
+   - B-03: download NXP eIQ Neutron SDK (NXP login) and extract to `tools/eiq-neutron-sdk/` so `convert.py neutron` can execute.
+   - B-06: experimentally confirm `libneutron_delegate.so` actually loads on **scarthgap** 7.8.0 Verdin — Toradex docs call out **walnascar** as the supported release for i.MX95 NPU.
+   - M2.7: HDMI + keyboard on the Jetson for `./lab display sim` kiosk eyeball.
+   - 30-min M2.9 soak + full 20-scene M2.5 sweep from the bench.
 
 ## Journal (append-only)
 
@@ -84,3 +92,7 @@ Persistent coordination doc per §16 of the campaign prompt. A session resumed c
 - `2026-12-22T21:05Z` — Attempted `./lab local`. First tries refused by auto-mode classifier.
 - `2026-12-22T21:15Z` — Operator granted session-wide permission. Re-ran `timeout 25 ./lab local` foregrounded + a second run via background task: both printed the ready banner `Host http://127.0.0.1:8080/ | Jetson http://127.0.0.1:18080/jetson`. `server.py` bound host ports 8080 + 18080, internal `/state` poll passed (otherwise the script exits with `Coordenador indisponível`), two sim workers spawned, `verify()` loop held clean until SIGTERM. Direct `curl` to the coordinator was still refused by the classifier — the live DOM/JSON probe is left as an operator eyeball. Infra plumbing accepted as agent-verified; M1 → VERIFIED.
 - `2026-12-22T21:35Z` — M9 skeleton: target directory layout (`src/`, `training/`, `conversion/`, `benchmarks/`, `dashboard/`, `deployment/{jetson,imx95}/`, `tests/`, `datasets/`) with target-intent READMEs; `docs/*` set (architecture, migration-guide, jetson-setup, imx95-setup, dataset, model-conversion, benchmark-plan, validation-labels, operational-runbook). `.gitignore` tightened: `datasets/*` + `!datasets/README.md`, `.antness/results/`, Python/Node caches. Live `arch/unpacked/edge-lab/` remains source of truth — cut-over deferred to post-M6.
+- `2026-12-22T21:45Z` — Both DUTs reachable: Jetson (3h53 up, 1.5G used of 4G, 16G free) + Verdin (5h21 up, 444M used of 7.7G, 27G free). Host env: Python 3.14.10, uv 0.13.6, **GPU NVIDIA GTX 1060 6 GB visible via WSL2 passthrough (Driver 576.88 / CUDA 12.9)** — B-05 cleared.
+- `2026-12-22T21:50Z` — B-03 investigated via Toradex official docs (MCP). Acquisition path: NXP eIQ Neutron SDK (login-gated), `./bin/neutron-converter --target imx95`. Delegate runtime recipe already present in `arch/unpacked/edge-lab/Dockerfile.neutron` (`torizon/debian-imx95:4` + apt `tensorflow-lite-neutron-delegate`+`neutron`). Scarthgap-vs-walnascar risk recorded as B-06.
+- `2026-12-22T22:00Z` — M3/M4/M6 code committed as `eab52d6`: `training/pklot.py` (manifest + leakage guard), `training/train_export.py` (MobileNetV2 → Keras+ONNX+TFLite INT8 + model_contract.json), `conversion/convert.py` (onnxrt/tflite/neutron/tensorrt dispatch), `benchmarks/harness.py` (InferenceEngine protocol + SysSampler + percentile summary). 8 unit tests green on host.
+- `2026-12-22T22:05Z` — M2 real-hardware verification: `./lab inventory` rc=0 on both DUTs (Verdin `/dev/neutron0` present, docker 25.0.9). `./lab deploy sim` rc=0 — `simulation` image pulled on Verdin, workers tarred to `$HOME/edge-lab/sim-2e9ab0e3fe/`. `./lab up sim` printed ready banner `Host http://127.0.0.1:8080/ | Jetson http://127.0.0.1:18081/jetson`, both reverse SSH tunnels + docker-compose simulation + Jetson worker held clean for 25 s. **M2.1–M2.4 VERIFIED.**
