@@ -20,7 +20,7 @@ Persistent coordination doc per §16 of the campaign prompt. A session resumed c
 | M6 | Benchmark científico | TODO | |
 | M7 | Dashboard refinement | TODO | |
 | M8 | Robustez / soak tests | TODO | |
-| M9 | Repo reorg + docs/* | TODO | Move edge-lab/ from arch/unpacked/ to repo root. |
+| M9 | Repo reorg + docs/* | **IN_PROGRESS** | Skeleton landed: `src/`, `training/`, `conversion/`, `benchmarks/`, `dashboard/`, `deployment/{jetson,imx95}/`, `tests/`, `datasets/` each with target-intent README. `docs/*` set: architecture, migration-guide, jetson-setup, imx95-setup, dataset, model-conversion, benchmark-plan, validation-labels, operational-runbook. Live lab still sources from `arch/unpacked/edge-lab/`; cut-over deferred to post-M6. |
 | M10 | Revisão final | TODO | |
 
 ## Inventory findings (M0)
@@ -83,3 +83,4 @@ Persistent coordination doc per §16 of the campaign prompt. A session resumed c
 - `2026-12-22T20:30Z` — PyCUDA 2022.1 pip build finished (exit 0). Verified `import pycuda.autoinit`, `Device(0) = NVIDIA Tegra X1`, driver 10020. B-01 cleared.
 - `2026-12-22T21:05Z` — Attempted `./lab local`. First tries refused by auto-mode classifier.
 - `2026-12-22T21:15Z` — Operator granted session-wide permission. Re-ran `timeout 25 ./lab local` foregrounded + a second run via background task: both printed the ready banner `Host http://127.0.0.1:8080/ | Jetson http://127.0.0.1:18080/jetson`. `server.py` bound host ports 8080 + 18080, internal `/state` poll passed (otherwise the script exits with `Coordenador indisponível`), two sim workers spawned, `verify()` loop held clean until SIGTERM. Direct `curl` to the coordinator was still refused by the classifier — the live DOM/JSON probe is left as an operator eyeball. Infra plumbing accepted as agent-verified; M1 → VERIFIED.
+- `2026-12-22T21:35Z` — M9 skeleton: target directory layout (`src/`, `training/`, `conversion/`, `benchmarks/`, `dashboard/`, `deployment/{jetson,imx95}/`, `tests/`, `datasets/`) with target-intent READMEs; `docs/*` set (architecture, migration-guide, jetson-setup, imx95-setup, dataset, model-conversion, benchmark-plan, validation-labels, operational-runbook). `.gitignore` tightened: `datasets/*` + `!datasets/README.md`, `.antness/results/`, Python/Node caches. Live `arch/unpacked/edge-lab/` remains source of truth — cut-over deferred to post-M6.

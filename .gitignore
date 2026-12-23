@@ -1,2 +1,9 @@
 arch/
 antness-validation/
+datasets/*
+!datasets/README.md
+.antness/results/
+__pycache__/
+*.pyc
+.venv/
+node_modules/
