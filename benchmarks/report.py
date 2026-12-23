@@ -170,6 +170,10 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--results-dir", type=Path, default=Path("benchmarks/results"))
     p.add_argument("--out-dir", type=Path, default=Path("benchmarks/report"))
+    p.add_argument("--dashboard-assets", type=Path,
+                   default=Path("dashboard/assets"),
+                   help="also write bench.js here so the kiosk renders it; "
+                        "pass /dev/null-style path to disable")
     args = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
@@ -185,6 +189,8 @@ def main(argv: list[str] | None = None) -> int:
     _write_csv(rows, args.out_dir / "latest.csv")
     _write_markdown(rows, args.out_dir / "latest.md")
     _write_bench_js(rows, args.out_dir / "bench.js")
+    if args.dashboard_assets and args.dashboard_assets.parent.exists():
+        _write_bench_js(rows, args.dashboard_assets / "bench.js")
     logger.info("wrote %d rows to %s", len(rows), args.out_dir)
     return 0
 
