@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=1920, initial-scale=1" />
+<title>Edge AI Migration — Jetson Nano → Verdin iMX95</title>
+<link rel="stylesheet" href="assets/dashboard.css" />
+</head>
+<body class="theme-dark">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark"></span>
+      <div>
+        <div class="brand-title">Edge AI Migration</div>
+        <div class="brand-sub">Jetson Nano · TensorRT  →  Toradex Verdin iMX95 · Neutron NPU</div>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="View selector">
+      <button data-view="overview" class="tab is-active">Overview</button>
+      <button data-view="compare" class="tab">Live Comparison</button>
+      <button data-view="bench" class="tab">Benchmarks</button>
+      <button data-view="diag" class="tab">Diagnostics</button>
+      <button data-view="migration" class="tab">Migration Path</button>
+    </nav>
+    <div class="session">
+      <span class="session-kv"><label>SESSION</label><span id="session-id">—</span></span>
+      <span class="session-kv"><label>DEMO</label><span id="session-demo">—</span></span>
+      <span class="session-kv"><label>FRAME</label><span id="session-frame">—</span></span>
+    </div>
+  </header>
+
+  <main>
+    <!-- Overview -->
+    <section id="view-overview" class="view is-active">
+      <div class="grid g-3">
+        <article class="card accent-jetson">
+          <header><h2>Jetson Nano P3450</h2><span class="badge" id="jetson-online">offline</span></header>
+          <dl class="kv">
+            <dt>Backend</dt><dd id="jetson-backend">—</dd>
+            <dt>Precision</dt><dd id="jetson-precision">FP32</dd>
+            <dt>Runtime</dt><dd>TensorRT 8.2.1.8 · CUDA 10.2</dd>
+            <dt>Model</dt><dd id="jetson-model">—</dd>
+          </dl>
+          <div class="metric">
+            <div class="metric-val"><span id="jetson-p50">—</span><em>ms p50</em></div>
+            <div class="metric-val"><span id="jetson-ips">—</span><em>ips</em></div>
+          </div>
+        </article>
+
+        <article class="card accent-verdin">
+          <header><h2>Verdin iMX95 WB · Dahlia</h2><span class="badge" id="verdin-online">offline</span></header>
+          <dl class="kv">
+            <dt>Backend</dt><dd id="verdin-backend">—</dd>
+            <dt>Precision</dt><dd id="verdin-precision">INT8</dd>
+            <dt>Runtime</dt><dd>TFLite-runtime · Torizon 7.8.0</dd>
+            <dt>Model</dt><dd id="verdin-model">—</dd>
+          </dl>
+          <div class="metric">
+            <div class="metric-val"><span id="verdin-p50">—</span><em>ms p50</em></div>
+            <div class="metric-val"><span id="verdin-ips">—</span><em>ips</em></div>
+          </div>
+        </article>
+
+        <article class="card accent-host">
+          <header><h2>Campaign Status</h2><span class="badge badge-ok" id="phase-badge">—</span></header>
+          <ol class="milestones">
+            <li data-m="M0">M0  DUT identity verified</li>
+            <li data-m="M1">M1  Coordinator + sim workers</li>
+            <li data-m="M2">M2  Real DUT bring-up</li>
+            <li data-m="M3">M3  Dataset + training</li>
+            <li data-m="M4">M4  Multi-backend conversion</li>
+            <li data-m="M5">M5  Native accelerator deploy</li>
+            <li data-m="M6">M6  Reproducible benchmarks</li>
+            <li data-m="M7">M7  Dashboard polish</li>
+            <li data-m="M8">M8  Chaos + soak</li>
+          </ol>
+        </article>
+      </div>
+    </section>
+
+    <!-- Live comparison -->
+    <section id="view-compare" class="view">
+      <div class="grid g-2 compare">
+        <article class="card accent-jetson scene">
+          <header><h2>Jetson · Scene <span id="scene-idx-j">—</span></h2></header>
+          <div class="lot" id="lot-jetson"></div>
+          <footer class="lot-meta">
+            <span>latency <b id="scene-ms-j">—</b> ms</span>
+            <span>occ <b id="scene-occ-j">—</b>/<span id="scene-tot-j">—</span></span>
+            <span class="pill" id="scene-pill-j">sync</span>
+          </footer>
+        </article>
+        <article class="card accent-verdin scene">
+          <header><h2>Verdin · Scene <span id="scene-idx-v">—</span></h2></header>
+          <div class="lot" id="lot-verdin"></div>
+          <footer class="lot-meta">
+            <span>latency <b id="scene-ms-v">—</b> ms</span>
+            <span>occ <b id="scene-occ-v">—</b>/<span id="scene-tot-v">—</span></span>
+            <span class="pill" id="scene-pill-v">sync</span>
+          </footer>
+        </article>
+      </div>
+      <article class="card">
+        <header><h2>Disagreement trail</h2></header>
+        <div class="disagree" id="disagree-list">
+          <p class="muted">No disagreements observed yet.</p>
+        </div>
+      </article>
+    </section>
+
+    <!-- Benchmarks -->
+    <section id="view-bench" class="view">
+      <article class="card">
+        <header>
+          <h2>Latency distribution</h2>
+          <div class="chip-row">
+            <span class="chip chip-jetson">Jetson · TRT · FP32</span>
+            <span class="chip chip-verdin">Verdin · TFLite · INT8</span>
+            <span class="chip chip-host">Host · TFLite · INT8 (reference)</span>
+          </div>
+        </header>
+        <table class="bench-table">
+          <thead><tr>
+            <th>DUT</th><th>Backend</th><th>Precision</th>
+            <th>p50 (ms)</th><th>p95 (ms)</th><th>p99 (ms)</th>
+            <th>ips</th><th>n</th><th>run started</th>
+          </tr></thead>
+          <tbody id="bench-rows">
+            <tr class="muted"><td colspan="9">No benchmark JSON loaded. Drop files from <code>benchmarks/results/</code> into this view or run <code>make bench-cpu</code>.</td></tr>
+          </tbody>
+        </table>
+        <svg id="latency-chart" class="chart" viewBox="0 0 1200 320" aria-label="Latency comparison bar chart"></svg>
+      </article>
+    </section>
+
+    <!-- Diagnostics -->
+    <section id="view-diag" class="view">
+      <div class="grid g-2">
+        <article class="card">
+          <header><h2>Worker telemetry</h2></header>
+          <pre class="code" id="raw-state">waiting for /state…</pre>
+        </article>
+        <article class="card">
+          <header><h2>Coordinator log</h2></header>
+          <div class="log" id="log-trail"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Migration -->
+    <section id="view-migration" class="view">
+      <article class="card">
+        <header><h2>Pipeline comparison</h2></header>
+        <div class="pipeline">
+          <div class="pipe-col accent-jetson">
+            <h3>Original · NVIDIA</h3>
+            <ol>
+              <li>Keras MobileNetV2 (FP32)</li>
+              <li>tf2onnx export · opset 13</li>
+              <li>trtexec on Jetson · net.plan</li>
+              <li>PyCUDA host/device transfer</li>
+              <li>TensorRT 8.2 execution · FP32 / FP16</li>
+            </ol>
+          </div>
+          <div class="pipe-arrow">&rarr;</div>
+          <div class="pipe-col accent-verdin">
+            <h3>Target · NXP</h3>
+            <ol>
+              <li>Keras MobileNetV2 (FP32)</li>
+              <li>TFLite INT8 post-training quant</li>
+              <li>eIQ neutron-converter --target imx95</li>
+              <li>tflite_runtime + neutron delegate</li>
+              <li>i.MX95 Neutron NPU execution · INT8</li>
+            </ol>
+          </div>
+        </div>
+      </article>
+      <article class="card">
+        <header><h2>Known operator-impact items</h2></header>
+        <ul class="caveats">
+          <li><b>B-03</b> · NXP eIQ Neutron SDK is login-gated; operator drop under <code>tools/eiq-neutron-sdk/</code>.</li>
+          <li><b>B-06</b> · Toradex docs call out Walnascar for i.MX95 NPU examples; Verdin currently runs Scarthgap 7.8.0. Delegate load+exec must be experimentally confirmed before marking M5 VERIFIED.</li>
+          <li><b>B-08</b> · PKLot fetch from <code>web.inf.ufpr.br</code> blocked by agent sandbox; operator runs <code>make dataset</code> or uses cached copy.</li>
+          <li><b>Scarthgap→Walnascar BSP change</b> is explicitly out of scope — no reflash, no U-Boot changes.</li>
+        </ul>
+      </article>
+    </section>
+  </main>
+
+  <footer class="footbar">
+    <span>jetson-to-imx95-benchmark · branch <code id="branch-tag">feat/edge-ai-migration-integration</code></span>
+    <span>Dashboard offline · polls <code>127.0.0.1:8080/state</code> every 500 ms</span>
+    <span id="clock-tag">—</span>
+  </footer>
+
+  <script src="assets/dashboard.js"></script>
+</body>
+</html>

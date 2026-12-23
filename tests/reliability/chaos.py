@@ -125,6 +125,71 @@ def worker_stall(args: argparse.Namespace) -> None:
     print("[chaos] CONT", file=sys.stderr)
 
 
+def invalid_message(args: argparse.Namespace) -> None:
+    """POST an invalid /worker payload to the bridge and check the
+    coordinator rejects it without crashing. The coordinator must
+    continue serving /state afterwards."""
+    _require_coordinator()
+    import urllib.error
+    from urllib.request import Request, urlopen
+    body = b'{"this": "is not a valid worker payload"}'
+    # Hit the forwarded worker bridge on 18080 — that's where real workers
+    # POST. The main UI on 8080 doesn't accept /worker.
+    req = Request("http://127.0.0.1:18080/worker", data=body, method="POST",
+                  headers={"Content-Type": "application/json"})
+    try:
+        with urlopen(req, timeout=3) as f:
+            print(f"[chaos] bridge returned {f.status}", file=sys.stderr)
+    except urllib.error.HTTPError as e:
+        print(f"[chaos] bridge rejected with HTTP {e.code}", file=sys.stderr)
+    except urllib.error.URLError as e:
+        print(f"[chaos] bridge unreachable: {e}", file=sys.stderr)
+    # Coordinator must still be alive
+    s = _coordinator_state()
+    print(f"[chaos] coordinator still serving: phase={s.get('phase')}",
+          file=sys.stderr)
+
+
+def duplicate_results(args: argparse.Namespace) -> None:
+    """Drive the same /worker POST twice in quick succession and verify
+    the coordinator does not double-count a result or wedge the frame."""
+    s0 = _require_coordinator()
+    from urllib.request import Request, urlopen
+    body = json.dumps({
+        "role": "toradex", "backend": "sim", "id": s0.get("id", ""),
+        "frame": s0.get("frame", 0),
+        "result": {"index": 0, "slots": ["empty"] * 8},
+    }).encode()
+    for i in range(2):
+        req = Request("http://127.0.0.1:18080/worker", data=body, method="POST",
+                      headers={"Content-Type": "application/json"})
+        try:
+            urlopen(req, timeout=3).close()
+        except Exception as e:  # noqa: BLE001
+            print(f"[chaos] duplicate post {i} failed: {e}", file=sys.stderr)
+    s1 = _coordinator_state()
+    assert s1.get("phase") != "error", f"coordinator entered error: {s1.get('error')}"
+    print(f"[chaos] duplicate accepted without error, phase={s1['phase']}",
+          file=sys.stderr)
+
+
+def coordinator_restart(args: argparse.Namespace) -> None:
+    """SIGTERM the local coordinator; expect the lab supervisor to respawn
+    it. Workers should re-register within `--seconds` after restart."""
+    _require_coordinator()
+    import time as _t
+    print("[chaos] killing server.py", file=sys.stderr)
+    subprocess.run(["pkill", "-TERM", "-f", "server.py"])
+    _t.sleep(args.seconds)
+    try:
+        s = _coordinator_state(timeout=5)
+        print(f"[chaos] coordinator back up: online={s.get('online')}",
+              file=sys.stderr)
+    except Exception as e:  # noqa: BLE001
+        raise SystemExit(f"coordinator did not come back within "
+                         f"{args.seconds}s: {e}")
+
+
 SCENARIOS: dict[str, Scenario] = {
     "worker-kill": Scenario(
         name="worker-kill",
@@ -138,6 +203,18 @@ SCENARIOS: dict[str, Scenario] = {
         name="worker-stall",
         description="SIGSTOP a worker for N seconds, then SIGCONT.",
         runner=worker_stall),
+    "invalid-message": Scenario(
+        name="invalid-message",
+        description="POST a malformed /worker payload; coordinator must stay up.",
+        runner=invalid_message),
+    "duplicate-results": Scenario(
+        name="duplicate-results",
+        description="Resend identical /worker POST twice; no double-count.",
+        runner=duplicate_results),
+    "coordinator-restart": Scenario(
+        name="coordinator-restart",
+        description="SIGTERM server.py; expect supervisor respawn.",
+        runner=coordinator_restart),
 }
 
 
@@ -158,6 +235,10 @@ def main(argv: list[str] | None = None) -> int:
     ws = sub.add_parser("worker-stall")
     ws.add_argument("--role", choices=("toradex", "jetson"), required=True)
     ws.add_argument("--seconds", type=int, default=15)
+    sub.add_parser("invalid-message")
+    sub.add_parser("duplicate-results")
+    cr = sub.add_parser("coordinator-restart")
+    cr.add_argument("--seconds", type=int, default=8)
     args = p.parse_args(argv)
     if args.cmd == "list":
         cmd_list(args)

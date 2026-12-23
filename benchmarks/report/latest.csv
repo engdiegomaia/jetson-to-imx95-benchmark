@@ -1,0 +1,2 @@
+dut,backend,precision,p50,p90,p95,p99,mean,stdev,min,max,ips,n_warmup,n_measured,started_at,source_file,notes
+host-cpu,tflite-cpu,int8,0.526645,0.5708200000000001,0.7275665,0.8769129899999994,0.551498416,0.10503657350435107,0.512905,2.288249,1811.4761025470111,50,500,2026-12-23T02:49:07Z,2026-12-23T024907Z-host-cpu-tflite-cpu-int8.json,fixture bundle TEST_ONLY

@@ -1,4 +1,4 @@
-.PHONY: help test lint dataset manifest train smoke-train onnxrt tflite tensorrt neutron bench-cpu clean fixture-bundle verify-bundle smoke-verdin-cpu smoke-jetson integration-sim
+.PHONY: help test lint dataset manifest train smoke-train onnxrt tflite tensorrt neutron bench-cpu clean fixture-bundle verify-bundle smoke-verdin-cpu smoke-jetson integration-sim report chaos-list
 
 PY ?= python3
 BUNDLE ?= models/parking/bundle
@@ -70,6 +70,12 @@ smoke-jetson:
 # M2.5 scene-sweep integration (assumes `./lab up sim` is already running)
 integration-sim:
 	$(PY) tests/integration/scene_sweep.py --scenes 20 --deadline 180
+
+report:
+	$(PY) benchmarks/report.py
+
+chaos-list:
+	$(PY) tests/reliability/chaos.py list
 
 clean:
 	rm -rf .pytest_cache __pycache__ */__pycache__ */*/__pycache__
