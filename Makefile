@@ -1,4 +1,4 @@
-.PHONY: help test lint dataset manifest train smoke-train onnxrt tflite tensorrt neutron bench-cpu clean
+.PHONY: help test lint dataset manifest train smoke-train onnxrt tflite tensorrt neutron bench-cpu clean fixture-bundle verify-bundle
 
 PY ?= python3
 BUNDLE ?= models/parking/bundle
@@ -17,6 +17,8 @@ help:
 	@echo "  neutron       - run NXP eIQ neutron-converter (requires SDK under tools/eiq-neutron-sdk/)"
 	@echo "  bench-cpu     - host CPU TFLite baseline benchmark"
 	@echo "  lab-test      - run arch/unpacked/edge-lab/ ./lab test (host-local sim)"
+	@echo "  fixture-bundle - build a TEST_ONLY synthetic bundle (no PKLot needed)"
+	@echo "  verify-bundle  - validate model_contract.json against the actual artifacts"
 
 test:
 	pytest tests/unit -v
@@ -50,6 +52,12 @@ neutron:
 
 bench-cpu:
 	$(PY) benchmarks/harness.py --bundle $(BUNDLE) --dut host-cpu --backend tflite-cpu --warmup 50 --measured 1000
+
+fixture-bundle:
+	$(PY) tools/make_fixture_bundle.py --bundle $(BUNDLE) --n-per-class 128 --epochs 1
+
+verify-bundle:
+	$(PY) tools/verify_bundle.py --bundle $(BUNDLE)
 
 clean:
 	rm -rf .pytest_cache __pycache__ */__pycache__ */*/__pycache__

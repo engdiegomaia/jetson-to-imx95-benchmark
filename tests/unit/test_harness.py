@@ -73,3 +73,73 @@ def test_run_rejects_undersized_inputs():
     eng = _StubEngine()
     with pytest.raises(ValueError, match="need"):
         harness.run(eng, [0], dut="x", warmup=10, measured=50)
+
+
+def test_tflite_engine_quantizes_float_input_for_int8_model(tmp_path: Path):
+    """Regression: harness used to pass float32 to an int8 TFLite model and
+    crash in set_tensor. Now it must honor the model's input dtype and
+    quantization (scale, zero_point) transparently."""
+    try:
+        import tensorflow as tf
+    except ImportError:
+        import pytest
+        pytest.skip("tensorflow not available")
+    import numpy as np
+
+    # Build the smallest possible int8-quantized TFLite model: a single
+    # Dense(1, sigmoid) on a 4-element float32 input.
+    inp = tf.keras.Input(shape=(4,), dtype=tf.float32)
+    out = tf.keras.layers.Dense(1, activation="sigmoid")(inp)
+    m = tf.keras.Model(inp, out)
+    conv = tf.lite.TFLiteConverter.from_keras_model(m)
+    conv.optimizations = [tf.lite.Optimize.DEFAULT]
+    conv.target_spec.supported_ops = [tf.lite.OpsSet.TFLITE_BUILTINS_INT8]
+    conv.inference_input_type = tf.int8
+    conv.inference_output_type = tf.int8
+
+    def rep():
+        rng = np.random.default_rng(0)
+        for _ in range(8):
+            yield [rng.random((1, 4), dtype=np.float32).astype(np.float32)]
+    conv.representative_dataset = rep
+
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    (bundle / "net.tflite").write_bytes(conv.convert())
+    (bundle / "model_contract.json").write_text(json.dumps({
+        "artifacts": {"tflite": {"path": "net.tflite"}},
+        "input": {"shape": [4]},
+    }))
+
+    eng = harness._make_tflite_engine(bundle, precision="int8")
+    x = np.zeros((1, 4), dtype=np.float32)
+    # Must not raise despite float32 input to an int8 model.
+    eng.warmup(x)
+    y = eng.infer(x)
+    assert isinstance(y, float)
+    assert 0.0 <= y <= 1.0  # sigmoid output, dequantized
+
+
+def test_tflite_engine_passthrough_for_float32_model(tmp_path: Path):
+    try:
+        import tensorflow as tf
+    except ImportError:
+        import pytest
+        pytest.skip("tensorflow not available")
+    import numpy as np
+
+    inp = tf.keras.Input(shape=(4,), dtype=tf.float32)
+    out = tf.keras.layers.Dense(1, activation="sigmoid")(inp)
+    m = tf.keras.Model(inp, out)
+    tfl = tf.lite.TFLiteConverter.from_keras_model(m).convert()
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    (bundle / "net.tflite").write_bytes(tfl)
+    (bundle / "model_contract.json").write_text(json.dumps({
+        "artifacts": {"tflite": {"path": "net.tflite"}},
+        "input": {"shape": [4]},
+    }))
+    eng = harness._make_tflite_engine(bundle, precision="fp32")
+    x = np.zeros((1, 4), dtype=np.float32)
+    y = eng.infer(x)
+    assert isinstance(y, float)

@@ -7,3 +7,17 @@ __pycache__/
 *.pyc
 .venv/
 node_modules/
+
+# generated model artifacts (keep contract, drop binaries)
+models/parking/bundle/net.keras
+models/parking/bundle/net.onnx
+models/parking/bundle/net.tflite
+models/parking/bundle/net.plan
+models/parking/bundle/imx95.tflite
+
+# raw benchmark outputs — keep them locally but out of git until
+# we have a report aggregator that filters sensitive host info
+benchmarks/results/
+
+# proprietary SDK — operator drops here, never committed
+tools/eiq-neutron-sdk/

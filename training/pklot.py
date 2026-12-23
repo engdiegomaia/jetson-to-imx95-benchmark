@@ -145,7 +145,10 @@ def build(root: Path, out_dir: Path, sample: int | None = None) -> Path:
                     image_sha256=img_sha,
                 )
             )
-        if sample and sum(len(v) for v in scenes.values()) >= sample:
+        # Only break between scene days — never mid-day — so the per-day
+        # split downstream still has material in every split bucket.
+        if (sample and sum(len(v) for v in scenes.values()) >= sample
+                and len(scenes) >= 3):
             break
 
     if not scenes:

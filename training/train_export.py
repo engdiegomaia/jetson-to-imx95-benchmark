@@ -64,27 +64,62 @@ class CropSpec:
 
 
 def _xml_crops(xml_path: Path) -> dict[str, CropSpec]:
-    """Extract axis-aligned bounding boxes keyed by stall id."""
+    """Extract axis-aligned bounding boxes keyed by stall id.
+
+    PKLot XMLs use either:
+      <space id="..."><contour><point x="" y=""/>...</contour></space>
+      <space id="..."><rotatedRect>
+          <center x="" y=""/><size w="" h=""/><angle d=""/>
+      </rotatedRect></space>
+
+    For rotatedRect we cannot just scan descendants with x/y attrs: only
+    <center> has them, and <size> uses w/h — the old code silently emitted
+    a degenerate w=0,h=0 bbox for every rotatedRect stall, which training
+    then dropped. The correct AABB is the axis-aligned hull of the four
+    corners derived from (center, size, angle).
+    """
+    import math
+
     tree = ET.parse(xml_path)
     out: dict[str, CropSpec] = {}
     for sp in tree.getroot().findall(".//space"):
         sid = sp.attrib.get("id")
-        rect = sp.find("rotatedRect") or sp.find("contour")
-        if sid is None or rect is None:
+        if sid is None:
             continue
-        # PKLot provides rotatedRect centers; fall back to contour extremes.
-        pts: list[tuple[int, int]] = []
-        for pt in rect.findall(".//*"):
-            x_s, y_s = pt.attrib.get("x"), pt.attrib.get("y")
-            if x_s and y_s:
-                pts.append((int(x_s), int(y_s)))
-        if not pts:
+        rr = sp.find("rotatedRect")
+        contour = sp.find("contour")
+        pts: list[tuple[float, float]] = []
+        if rr is not None:
+            c = rr.find("center")
+            s = rr.find("size")
+            a = rr.find("angle")
+            if c is not None and s is not None:
+                try:
+                    cx = float(c.attrib["x"]); cy = float(c.attrib["y"])
+                    sw = float(s.attrib["w"]); sh = float(s.attrib["h"])
+                    ang = math.radians(float(a.attrib["d"])) if a is not None else 0.0
+                except (KeyError, ValueError):
+                    pts = []
+                else:
+                    cos_a, sin_a = math.cos(ang), math.sin(ang)
+                    for dx, dy in ((-sw / 2, -sh / 2), (sw / 2, -sh / 2),
+                                   (sw / 2, sh / 2), (-sw / 2, sh / 2)):
+                        pts.append((cx + dx * cos_a - dy * sin_a,
+                                    cy + dx * sin_a + dy * cos_a))
+        if not pts and contour is not None:
+            for pt in contour.findall(".//point"):
+                try:
+                    pts.append((float(pt.attrib["x"]), float(pt.attrib["y"])))
+                except (KeyError, ValueError):
+                    continue
+        if len(pts) < 2:
             continue
-        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-        out[sid] = CropSpec(
-            x=min(xs), y=min(ys),
-            w=max(xs) - min(xs), h=max(ys) - min(ys),
-        )
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        x0, y0 = int(min(xs)), int(min(ys))
+        x1, y1 = int(math.ceil(max(xs))), int(math.ceil(max(ys)))
+        if x1 <= x0 or y1 <= y0:
+            continue
+        out[sid] = CropSpec(x=x0, y=y0, w=x1 - x0, h=y1 - y0)
     return out
 
 

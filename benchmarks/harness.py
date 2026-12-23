@@ -196,18 +196,40 @@ def _make_tflite_engine(bundle: Path, precision: str) -> InferenceEngine:
     out_det = interp.get_output_details()[0]
     name = "tflite-neutron" if delegates else "tflite-cpu"
 
+    in_dtype = in_det["dtype"]
+    in_scale, in_zp = in_det.get("quantization", (0.0, 0))
+    out_dtype = out_det["dtype"]
+    out_scale, out_zp = out_det.get("quantization", (0.0, 0))
+
+    def _quantize(x):
+        if in_dtype == np.int8 and in_scale:
+            q = np.round(x / in_scale + in_zp)
+            return np.clip(q, -128, 127).astype(np.int8)
+        if in_dtype == np.uint8 and in_scale:
+            q = np.round(x / in_scale + in_zp)
+            return np.clip(q, 0, 255).astype(np.uint8)
+        return x.astype(in_dtype)
+
+    def _dequantize(y) -> float:
+        v = float(y.reshape(-1)[0])
+        if out_dtype in (np.int8, np.uint8) and out_scale:
+            return (v - out_zp) * out_scale
+        return v
+
+    _precision_arg = precision  # class body scope cannot read same-named function arg
+
     class _Eng:
         backend = name
-        precision = precision
+        precision = _precision_arg
 
         def warmup(self, x) -> None:
-            interp.set_tensor(in_det["index"], x)
+            interp.set_tensor(in_det["index"], _quantize(x))
             interp.invoke()
 
         def infer(self, x) -> float:
-            interp.set_tensor(in_det["index"], x)
+            interp.set_tensor(in_det["index"], _quantize(x))
             interp.invoke()
-            return float(interp.get_tensor(out_det["index"]).reshape(-1)[0])
+            return _dequantize(interp.get_tensor(out_det["index"]))
 
         def close(self) -> None:
             pass
